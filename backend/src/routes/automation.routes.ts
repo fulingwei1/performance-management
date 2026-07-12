@@ -15,6 +15,7 @@ router.post('/employee-task/remind', authenticateOrAutomationService, requireRol
 router.post('/employee-tasks/generate', authenticateOrAutomationService, requireRole('hr', 'admin'), automationController.batchGenerateEmployeeTasks);
 router.delete('/employee-tasks', authenticateOrAutomationService, requireRole('hr', 'admin'), automationController.batchDeleteEmployeeTasks);
 router.post('/employee-tasks/remind', authenticateOrAutomationService, requireRole('hr', 'admin'), automationController.batchRemindEmployeeTasks);
+router.post('/reminder-viewed', authenticateOrAutomationService, automationController.recordReminderViewed);
 
 // 进度监控
 router.get('/progress/:month', authenticateOrAutomationService, automationController.getProgress);

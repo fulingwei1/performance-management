@@ -13,7 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar as CalendarComponent } from '@/components/ui/calendar';
 import { FrozenAlert } from '@/components/FrozenAlert';
 import { StructuredTagSelector } from '@/components/StructuredTagSelector';
-import { performanceApi } from '@/services/api';
+import { performanceApi, reminderTrackingApi } from '@/services/api';
 import analysisTagsData from '@/data/performance-analysis-tags.json';
 import { format } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
@@ -58,6 +58,14 @@ export function WorkSummary() {
   const isSubmittedRecord = ['submitted', 'completed', 'scored'].includes(recordStatus || '');
   const isReadOnly = frozen || isSubmittedRecord;
   const satisfactionSurveyRequired = hasOpenSatisfactionSurvey && !hasSubmittedSatisfactionSurvey;
+
+  useEffect(() => {
+    if (!user) return;
+    reminderTrackingApi.recordViewed({
+      month: format(month, 'yyyy-MM'),
+      scope: 'employee_summary',
+    }).catch(() => undefined);
+  }, [month, user]);
   
   // 加载该月份的记录（检测冻结状态）
   useEffect(() => {

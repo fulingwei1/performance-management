@@ -10,6 +10,7 @@ export interface Notification {
   title: string;
   content: string;
   read: boolean;
+  readAt?: Date | null;
   link?: string;
   createdAt: Date;
 }
@@ -23,6 +24,14 @@ export interface CreateNotificationInput {
 }
 
 export class NotificationModel {
+  private static readAtColumnEnsured = false;
+
+  static async ensureReadAtColumn(): Promise<void> {
+    if (USE_MEMORY_DB || NotificationModel.readAtColumnEnsured) return;
+    await query('ALTER TABLE notifications ADD COLUMN IF NOT EXISTS read_at TIMESTAMP');
+    NotificationModel.readAtColumnEnsured = true;
+  }
+
   // 创建通知
   static async create(input: CreateNotificationInput): Promise<Notification> {
     const id = uuidv4();
@@ -45,10 +54,11 @@ export class NotificationModel {
       return notification;
     }
 
+    await NotificationModel.ensureReadAtColumn();
     const sql = `
       INSERT INTO notifications (id, user_id, type, title, content, link)
       VALUES ($1, $2, $3, $4, $5, $6)
-      RETURNING id, user_id as "userId", type, title, content, read, link, created_at as "createdAt"
+      RETURNING id, user_id as "userId", type, title, content, read, read_at as "readAt", link, created_at as "createdAt"
     `;
     
     const results = await query(sql, [
@@ -88,6 +98,7 @@ export class NotificationModel {
       return inputs.length;
     }
 
+    await NotificationModel.ensureReadAtColumn();
     const params: any[] = [];
     const values = inputs.map((input) => {
       const id = uuidv4();
@@ -118,9 +129,10 @@ export class NotificationModel {
       return filtered.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
     }
 
+    await NotificationModel.ensureReadAtColumn();
     let sql = `
       SELECT 
-        id, user_id as "userId", type, title, content, read, link, created_at as "createdAt"
+        id, user_id as "userId", type, title, content, read, read_at as "readAt", link, created_at as "createdAt"
       FROM notifications
       WHERE user_id = $1
     `;
@@ -166,15 +178,17 @@ export class NotificationModel {
       const notification = memoryStore.notifications.get(id);
       if (notification && notification.userId === userId) {
         notification.read = true;
+        notification.readAt = notification.readAt || new Date();
         memoryStore.notifications.set(id, notification);
         return true;
       }
       return false;
     }
 
+    await NotificationModel.ensureReadAtColumn();
     const sql = `
       UPDATE notifications
-      SET read = true
+      SET read = true, read_at = COALESCE(read_at, CURRENT_TIMESTAMP)
       WHERE id = $1 AND user_id = $2
     `;
     
@@ -192,6 +206,7 @@ export class NotificationModel {
       for (const [id, notification] of memoryStore.notifications.entries()) {
         if (notification.userId === userId && !notification.read) {
           notification.read = true;
+          notification.readAt = notification.readAt || new Date();
           memoryStore.notifications.set(id, notification);
           count++;
         }
@@ -199,9 +214,10 @@ export class NotificationModel {
       return count;
     }
 
+    await NotificationModel.ensureReadAtColumn();
     const sql = `
       UPDATE notifications
-      SET read = true
+      SET read = true, read_at = COALESCE(read_at, CURRENT_TIMESTAMP)
       WHERE user_id = $1 AND read = false
     `;
     
@@ -218,15 +234,79 @@ export class NotificationModel {
       return memoryStore.notifications.get(id) || null;
     }
 
+    await NotificationModel.ensureReadAtColumn();
     const sql = `
       SELECT 
-        id, user_id as "userId", type, title, content, read, link, created_at as "createdAt"
+        id, user_id as "userId", type, title, content, read, read_at as "readAt", link, created_at as "createdAt"
       FROM notifications
       WHERE id = $1
     `;
     
     const results = await query(sql, [id]);
     return results.length > 0 ? (results[0] as Notification) : null;
+  }
+
+  static async markPerformanceReminderViewed(
+    userId: string,
+    month: string,
+    scope: 'employee_summary' | 'manager_scoring' | 'performance' = 'performance',
+  ): Promise<number> {
+    if (USE_MEMORY_DB) {
+      if (!memoryStore.notifications) {
+        memoryStore.notifications = new Map();
+      }
+      let count = 0;
+      for (const [id, notification] of memoryStore.notifications.entries()) {
+        if (notification.userId !== userId) continue;
+        if (!['reminder', 'deadline'].includes(notification.type)) continue;
+        const text = `${notification.title || ''} ${notification.content || ''} ${notification.link || ''}`;
+        if (!text.includes(month)) continue;
+        const scopeMatched = scope === 'employee_summary'
+          ? /工作总结|employee\/summary/.test(text)
+          : scope === 'manager_scoring'
+            ? /评分|打分|manager\/dashboard/.test(text)
+            : /绩效|工作总结|评分|打分|employee\/summary|manager\/dashboard/.test(text);
+        if (!scopeMatched) continue;
+        if (!notification.read) count++;
+        notification.read = true;
+        notification.readAt = notification.readAt || new Date();
+        memoryStore.notifications.set(id, notification);
+      }
+      return count;
+    }
+
+    await NotificationModel.ensureReadAtColumn();
+
+    const scopeClause = scope === 'employee_summary'
+      ? `AND (link LIKE '/employee/summary%' OR title LIKE '%工作总结%' OR content LIKE '%工作总结%')`
+      : scope === 'manager_scoring'
+        ? `AND (link LIKE '/manager/dashboard%' OR title LIKE '%评分%' OR title LIKE '%打分%' OR content LIKE '%评分%' OR content LIKE '%打分%')`
+        : `AND (
+            link LIKE '/employee/summary%'
+            OR link LIKE '/manager/dashboard%'
+            OR title LIKE '%绩效%'
+            OR title LIKE '%工作总结%'
+            OR title LIKE '%评分%'
+            OR title LIKE '%打分%'
+            OR content LIKE '%绩效%'
+            OR content LIKE '%工作总结%'
+            OR content LIKE '%评分%'
+            OR content LIKE '%打分%'
+          )`;
+    const sql = `
+      UPDATE notifications
+      SET read = true, read_at = COALESCE(read_at, CURRENT_TIMESTAMP)
+      WHERE user_id = $1
+        AND type IN ('reminder', 'deadline')
+        AND (
+          link LIKE $2
+          OR title LIKE $3
+          OR content LIKE $3
+        )
+        ${scopeClause}
+    `;
+    const result = await query(sql, [userId, `%month=${month}%`, `%${month}%`]);
+    return (result as any).rowCount || 0;
   }
 
   // 删除旧通知（超过30天）

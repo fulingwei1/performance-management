@@ -103,7 +103,6 @@ export function ScoringManagement({
   const [monthlyStarRecommended, setMonthlyStarRecommended] = useState(false);
   const [monthlyStarCategory, setMonthlyStarCategory] = useState('');
   const [monthlyStarReason, setMonthlyStarReason] = useState('');
-  const [monthlyStarPublic, setMonthlyStarPublic] = useState(true);
   const [interviewFormUploading, setInterviewFormUploading] = useState(false);
   const [subordinates, setSubordinates] = useState<any[]>([]);
   const [quarterlySummaries, setQuarterlySummaries] = useState<any[]>([]);
@@ -308,7 +307,6 @@ export function ScoringManagement({
     setMonthlyStarRecommended(record.monthlyStarRecommended === true);
     setMonthlyStarCategory(record.monthlyStarCategory || '');
     setMonthlyStarReason(record.monthlyStarReason || '');
-    setMonthlyStarPublic(record.monthlyStarPublic !== false);
     setIsDrawerOpen(true);
   }, []);
   
@@ -356,7 +354,7 @@ export function ScoringManagement({
     }
 
     if (monthlyStarRecommended && (!monthlyStarCategory || monthlyStarReason.trim().length < 10)) {
-      toast.error('推荐每月之星时，请选择类型并填写不少于10个字的推荐理由');
+      toast.error('提报每月之星时，请选择类型并填写不少于10个字的提报理由');
       return;
     }
     
@@ -391,7 +389,7 @@ export function ScoringManagement({
       monthlyStarRecommended,
       monthlyStarCategory,
       monthlyStarReason,
-      monthlyStarPublic,
+      monthlyStarPublic: true,
       expectedUpdatedAt,
       metricScores: selectedMetricScores || undefined,
       templateId: selectedRecord.templateId,
@@ -785,8 +783,6 @@ export function ScoringManagement({
         setMonthlyStarCategory={setMonthlyStarCategory}
         monthlyStarReason={monthlyStarReason}
         setMonthlyStarReason={setMonthlyStarReason}
-        monthlyStarPublic={monthlyStarPublic}
-        setMonthlyStarPublic={setMonthlyStarPublic}
         totalScore={totalScore}
         metricScores={selectedMetricScores || undefined}
         setMetricScores={setSelectedMetricScores}

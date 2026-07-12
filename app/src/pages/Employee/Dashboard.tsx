@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BarChart3, CircleCheckBig, CircleOff, FileText, Trophy } from 'lucide-react';
+import { ArrowRight, BarChart3, CircleCheckBig, CircleOff, FileText, Trophy, WalletCards } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { usePerformanceStore } from '@/stores/performanceStore';
 import { useTaskStore } from '@/stores/taskStore';
@@ -12,7 +12,7 @@ import { zhCN } from 'date-fns/locale';
 import { getDefaultAssessmentMonth } from '@/lib/assessmentMonth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { TodoSection } from '@/components/dashboard/TodoSection';
-import { employeeApi, todoApi } from '@/services/api';
+import { employeeApi, salaryIntegrationApi, todoApi } from '@/services/api';
 import { MyScores } from './MyScores';
 import { AssessmentFlowSteps, FlowHero } from '@/components/flow/AssessmentFlow';
 import { Button } from '@/components/ui/button';
@@ -27,12 +27,46 @@ interface ParticipationInfo {
   participating: boolean;
 }
 
+interface PayslipPayload {
+  period: string;
+  period_label: string;
+  available: boolean;
+  reason?: string;
+  payroll_record?: Record<string, unknown> | null;
+  calculation_breakdown_rows?: Array<{
+    group: string;
+    item: string;
+    basis?: string;
+    formula?: string;
+    value?: unknown;
+  }>;
+  hr_reward_records?: HRRewardRecord[];
+}
+
+interface HRRewardRecord {
+  id: number | string;
+  occurrence_date?: string;
+  mechanism?: string;
+  type?: string;
+  reason?: string;
+  result?: string;
+}
+
+const formatPayslipValue = (value: unknown): string => {
+  if (value === null || value === undefined || value === '') return '—';
+  if (typeof value === 'number') return Number.isFinite(value) ? value.toLocaleString('zh-CN') : '—';
+  return String(value);
+};
+
 export function EmployeeDashboard() {
   const { user } = useAuthStore();
   const { records, fetchMyRecords } = usePerformanceStore();
   const { generateMonthlyTasks, fetchEmployeeTasks } = useTaskStore();
   const { employeesList, fetchEmployees } = useHRStore();
   const [participation, setParticipation] = useState<ParticipationInfo | null>(null);
+  const [payslip, setPayslip] = useState<PayslipPayload | null>(null);
+  const [payslipLoading, setPayslipLoading] = useState(false);
+  const [payslipError, setPayslipError] = useState('');
 
   useEffect(() => {
     if (user) {
@@ -97,6 +131,41 @@ export function EmployeeDashboard() {
       status: hasScore ? 'done' as const : hasSubmittedSummary ? 'active' as const : 'waiting' as const,
     },
   ];
+
+  useEffect(() => {
+    if (!user) return;
+    setPayslipLoading(true);
+    setPayslipError('');
+    salaryIntegrationApi.getMyPayslip(currentMonth)
+      .then((response) => {
+        if (response.success) {
+          setPayslip(response.data || null);
+        } else {
+          setPayslip(null);
+          setPayslipError(response.message || '工资条暂不可查');
+        }
+      })
+      .catch((error) => {
+        setPayslip(null);
+        setPayslipError(error?.message || '工资条暂不可查');
+      })
+      .finally(() => setPayslipLoading(false));
+  }, [user, currentMonth]);
+
+  const payrollRecord = payslip?.payroll_record || {};
+  const payrollSummaryFields = [
+    '税前工资',
+    '实发工资',
+    '绩效工资',
+    '绩效系数',
+    '绩效结果状态',
+  ].filter((field) => Object.prototype.hasOwnProperty.call(payrollRecord, field));
+  const calculationRows = (payslip?.calculation_breakdown_rows || []).slice(0, 6);
+  const starRecords = records
+    .filter((record) => record.monthlyStarRecommended)
+    .sort((a, b) => b.month.localeCompare(a.month));
+  const hrRewardRecords = (payslip?.hr_reward_records || []).slice(0, 3);
+  const hasRewardRecords = starRecords.length > 0 || hrRewardRecords.length > 0;
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -225,6 +294,127 @@ export function EmployeeDashboard() {
           </div>
         </div>
         <MyScores embedded />
+      </motion.div>
+
+      <motion.div variants={itemVariants}>
+        <Card className="border border-gray-200">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <WalletCards className="h-5 w-5 text-emerald-600" />
+              工资条与核算明细
+            </CardTitle>
+            <CardDescription>
+              已发布工资会在这里展示；数据来自薪资系统正式核算结果。
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {payslipLoading ? (
+              <div className="rounded-lg border border-gray-100 bg-gray-50 p-4 text-sm text-gray-500">正在读取工资条...</div>
+            ) : payslipError ? (
+              <div className="rounded-lg border border-amber-100 bg-amber-50 p-4 text-sm text-amber-700">{payslipError}</div>
+            ) : !payslip?.available ? (
+              <div className="rounded-lg border border-gray-100 bg-gray-50 p-4 text-sm text-gray-500">
+                {payslip?.period_label || currentMonth} 暂无已发布工资条。
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-5">
+                  {payrollSummaryFields.map((field) => (
+                    <div key={field} className="rounded-lg border border-gray-100 bg-white p-3">
+                      <p className="text-xs text-gray-500">{field}</p>
+                      <p className="mt-1 break-words text-base font-semibold text-gray-900">
+                        {formatPayslipValue(payrollRecord[field])}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                {payrollRecord['绩效提醒说明'] && (
+                  <div className="rounded-lg border border-amber-100 bg-amber-50 px-3 py-2 text-sm text-amber-700">
+                    {formatPayslipValue(payrollRecord['绩效提醒说明'])}
+                  </div>
+                )}
+                <div className="flex justify-end">
+                  <Button asChild variant="outline" className="rounded-full">
+                    <Link to="/employee/payroll">
+                      查看完整工资条 <ArrowRight className="ml-2 h-4 w-4" />
+                    </Link>
+                  </Button>
+                </div>
+                {calculationRows.length > 0 && (
+                  <div className="overflow-hidden rounded-lg border border-gray-100">
+                    <table className="w-full text-left text-sm">
+                      <thead className="bg-gray-50 text-xs text-gray-500">
+                        <tr>
+                          <th className="px-3 py-2">模块</th>
+                          <th className="px-3 py-2">项目</th>
+                          <th className="px-3 py-2">结果</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100 bg-white">
+                        {calculationRows.map((row, index) => (
+                          <tr key={`${row.group}-${row.item}-${index}`}>
+                            <td className="px-3 py-2 text-gray-500">{row.group}</td>
+                            <td className="px-3 py-2 text-gray-900">{row.item}</td>
+                            <td className="px-3 py-2 font-medium text-gray-900">{formatPayslipValue(row.value)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            )}
+          </CardContent>
+        </Card>
+      </motion.div>
+
+      <motion.div variants={itemVariants}>
+        <Card className="border border-gray-200">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <Trophy className="h-5 w-5 text-purple-600" />
+              奖励记录
+            </CardTitle>
+            <CardDescription>合并展示绩效系统每月之星和人事档案奖惩记录；每月之星不进入工资现金发放。</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {hasRewardRecords ? (
+              <div className="divide-y rounded-lg border border-gray-100 bg-white">
+                {starRecords.slice(0, 3).map((record) => (
+                  <div key={record.id} className="flex flex-col gap-2 p-4 md:flex-row md:items-start md:justify-between">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-gray-900">{record.month}</span>
+                        <span className="rounded-full bg-purple-100 px-2 py-0.5 text-xs font-medium text-purple-700">
+                          {record.monthlyStarCategory || '每月之星'}
+                        </span>
+                      </div>
+                      <p className="mt-2 line-clamp-2 text-sm text-gray-600">{record.monthlyStarReason || '已获得每月之星推荐。'}</p>
+                    </div>
+                    <span className="w-fit rounded-full border border-gray-200 px-2 py-0.5 text-xs text-gray-500">线下礼品卡</span>
+                  </div>
+                ))}
+                {hrRewardRecords.map((record) => (
+                  <div key={`hr-${record.id}`} className="flex flex-col gap-2 p-4 md:flex-row md:items-start md:justify-between">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-gray-900">{record.occurrence_date || '未记录日期'}</span>
+                        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${String(record.type || '').includes('惩') ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                          {record.type || '奖惩记录'}
+                        </span>
+                        <span className="rounded-full border border-gray-200 px-2 py-0.5 text-xs text-gray-500">人事档案</span>
+                      </div>
+                      <p className="mt-2 line-clamp-2 text-sm text-gray-600">{record.reason || record.result || '人事档案记录。'}</p>
+                    </div>
+                    {record.mechanism && <span className="w-fit rounded-full border border-gray-200 px-2 py-0.5 text-xs text-gray-500">{record.mechanism}</span>}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-lg border border-gray-100 bg-gray-50 p-4 text-sm text-gray-500">暂无奖励记录。</div>
+            )}
+          </CardContent>
+        </Card>
       </motion.div>
     </motion.div>
   );

@@ -5,7 +5,7 @@ import { ArrowRight, BarChart3, Users, Calendar, FileText, CheckCircle2, Clock }
 import { useAuthStore } from '@/stores/authStore';
 import { usePerformanceStore } from '@/stores/performanceStore';
 import { format } from 'date-fns';
-import { analyticsApi, employeeApi, performanceApi, todoApi } from '@/services/api';
+import { analyticsApi, employeeApi, performanceApi, reminderTrackingApi, todoApi } from '@/services/api';
 import { getDefaultAssessmentMonth, getPreviousMonthValue, isValidAssessmentMonth } from '@/lib/assessmentMonth';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -70,6 +70,14 @@ export function ManagerDashboard() {
   
   // 使用选择的月份
   const currentMonth = selectedMonth;
+
+  useEffect(() => {
+    if (!user) return;
+    reminderTrackingApi.recordViewed({
+      month: currentMonth,
+      scope: 'manager_scoring',
+    }).catch(() => undefined);
+  }, [currentMonth, user]);
 
   // 获取下属员工列表
   useEffect(() => {

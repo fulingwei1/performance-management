@@ -10,6 +10,9 @@ import {
   Zap,
   ClipboardList,
   MessageSquare,
+  WalletCards,
+  AlertTriangle,
+  ClipboardCheck,
   type LucideIcon
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
@@ -28,15 +31,18 @@ interface SidebarNavItem {
 
 const employeeNavItems: SidebarNavItem[] = [
   { path: '/employee/dashboard', label: '工作台', icon: LayoutDashboard },
+  { path: '/employee/payroll', label: '工资条', icon: WalletCards },
 ];
 
 const managerNavItems: SidebarNavItem[] = [
   { path: '/manager/dashboard', label: '工作台', icon: LayoutDashboard },
+  { path: '/manager/payroll-disputes', label: '工资异议', icon: AlertTriangle },
   { path: '/manager/assessment-templates', label: '考核模板', icon: FileText },
 ];
 
 const gmNavItems: SidebarNavItem[] = [
   { path: '/gm/analytics', label: '数据分析', icon: BarChart3 },
+  { path: '/gm/payroll-disputes', label: '工资异议', icon: AlertTriangle },
 ];
 
 const gmManagerNavItems: SidebarNavItem[] = [
@@ -50,6 +56,8 @@ const hrAdminBaseNavItems: SidebarNavItem[] = [
   { path: '/hr/data-io', label: '数据管理', icon: Database },
   { path: '/hr/assessment-config', label: '考核配置', icon: FileText },
   { path: '/hr/monthly-stars', label: '每月之星', icon: Award },
+  { path: '/hr/payroll-review', label: '工资核对', icon: ClipboardCheck },
+  { path: '/hr/payroll-disputes', label: '工资异议', icon: AlertTriangle },
   { path: '/hr/satisfaction-survey', label: '满意度统计', icon: MessageSquare },
   { path: '/hr/monthly-automation', label: '手动触发', icon: Zap },
   { path: '/hr/logs', label: '日志管理', icon: ClipboardList },

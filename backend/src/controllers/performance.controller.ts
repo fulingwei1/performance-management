@@ -306,7 +306,7 @@ export const performanceController = {
     });
   }),
 
-  // 获取某月每月之星推荐汇总（HR/Admin/GM）
+  // 获取某月每月之星提报汇总（HR/Admin/GM）
   getMonthlyStars: asyncHandler(async (req: Request, res: Response) => {
     const month = req.params.month as string;
     if (!/^\d{4}-\d{2}$/.test(month)) {
@@ -1015,7 +1015,8 @@ export const performanceController = {
     const starRecommended = monthlyStarRecommended === true;
     const starCategory = sanitizeUserText(monthlyStarCategory);
     const starReason = sanitizeUserText(monthlyStarReason);
-    const starPublic = monthlyStarPublic !== false;
+    // 每月之星只做部门经理提报和 HR 汇总，不走审批/公示；历史字段保留为兼容位。
+    const starPublic = true;
 
     if ((roundedTotalScore >= scoreLevelThresholds.L5 || roundedTotalScore < scoreLevelThresholds.L2) && evidenceText.length < 10) {
       return res.status(400).json({
@@ -1027,7 +1028,7 @@ export const performanceController = {
     if (starRecommended && (!starCategory || starReason.length < 10)) {
       return res.status(400).json({
         success: false,
-        error: '推荐每月之星时，必须选择推荐类型并填写不少于10个字的推荐理由'
+        error: '提报每月之星时，必须选择提报类型并填写不少于10个字的提报理由'
       });
     }
 

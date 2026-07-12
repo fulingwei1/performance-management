@@ -136,7 +136,7 @@ export function AssessmentExport() {
               <ul className="list-disc list-inside space-y-0.5">
                 <li>评分明细（员工、总分、排名、经理评价、标签等）</li>
                 <li>指标评分详情（每项指标的等级和得分）</li>
-                <li>每月之星（推荐人、类别、理由、是否公开）</li>
+                <li>每月之星（提报人、类别、理由、记录状态）</li>
                 <li>统计汇总（总体统计信息）</li>
               </ul>
             </div>
