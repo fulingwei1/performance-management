@@ -8,6 +8,7 @@ import { Toaster } from '@/components/ui/sonner';
 const Login = lazy(() => import('@/pages/Login').then((module) => ({ default: module.Login })));
 const EmployeeDashboard = lazy(() => import('@/pages/Employee/Dashboard').then((module) => ({ default: module.EmployeeDashboard })));
 const WorkSummary = lazy(() => import('@/pages/Employee/WorkSummary').then((module) => ({ default: module.WorkSummary })));
+const PayrollHistory = lazy(() => import('@/pages/Employee/PayrollHistory').then((module) => ({ default: module.PayrollHistory })));
 const ManagerDashboard = lazy(() => import('@/pages/Manager/Dashboard').then((module) => ({ default: module.ManagerDashboard })));
 const GMAnalytics = lazy(() => import('@/pages/GM/Analytics').then((module) => ({ default: module.GMAnalytics })));
 const EmployeePerformanceHistory = lazy(() => import('@/pages/Manager/EmployeePerformanceHistory').then((module) => ({ default: module.EmployeePerformanceHistory })));
@@ -20,6 +21,8 @@ const MonthlyAutomation = lazy(() => import('@/pages/HR/MonthlyAutomation'));
 const MonthlyStars = lazy(() => import('@/pages/HR/MonthlyStars'));
 const LogManagement = lazy(() => import('@/pages/HR/LogManagement'));
 const HRSatisfactionSurvey = lazy(() => import('@/pages/HR/SatisfactionSurvey'));
+const PayrollDisputes = lazy(() => import('@/pages/HR/PayrollDisputes'));
+const PayrollReview = lazy(() => import('@/pages/HR/PayrollReview'));
 const NotFound = lazy(() => import('@/pages/NotFound'));
 
 const ROLE_HOME: Record<string, string> = {
@@ -160,6 +163,7 @@ function App() {
         {/* Employee routes */}
         <Route element={<ProtectedLayout allowedRoles={['employee']} />}>
           <Route path="/employee/dashboard" element={<EmployeeDashboard />} />
+          <Route path="/employee/payroll" element={<PayrollHistory />} />
         </Route>
 
         {/* 参与考核人员月度总结：入口按 canSubmitSelfSummary 能力控制，路由本身允许已登录角色进入并在页面内兜底提示 */}
@@ -174,11 +178,13 @@ function App() {
           <Route path="/manager/employee/:employeeId" element={<EmployeePerformanceHistoryWrapper />} />
           <Route path="/manager/analytics" element={<Navigate to="/manager/dashboard?section=analysis" replace />} />
           <Route path="/manager/assessment-templates" element={<ManagerAssessmentTemplates />} />
+          <Route path="/manager/payroll-disputes" element={<PayrollDisputes />} />
         </Route>
 
         {/* GM routes */}
         <Route element={<ProtectedLayout allowedRoles={['gm']} />}>
           <Route path="/gm/analytics" element={<GMAnalytics />} />
+          <Route path="/gm/payroll-disputes" element={<PayrollDisputes />} />
         </Route>
 
         {/* HR routes */}
@@ -190,6 +196,8 @@ function App() {
           <Route path="/hr/assessment-scope" element={<AssessmentConfig defaultTab="scope" />} />
           <Route path="/hr/assessment-templates" element={<AssessmentConfig defaultTab="templates" />} />
           <Route path="/hr/monthly-stars" element={<MonthlyStars />} />
+          <Route path="/hr/payroll-review" element={<PayrollReview />} />
+          <Route path="/hr/payroll-disputes" element={<PayrollDisputes />} />
           <Route path="/hr/satisfaction-survey" element={<HRSatisfactionSurvey />} />
           <Route path="/hr/monthly-automation" element={<MonthlyAutomation />} />
           <Route path="/hr/logs" element={<LogManagement />} />

@@ -56,6 +56,10 @@ type ReminderRecipientLog = {
   wecomUserId?: string;
   sent?: boolean;
   reason?: string;
+  systemNotificationRead?: boolean | null;
+  systemNotificationReadStatus?: string;
+  systemNotificationReadAt?: string | Date | null;
+  systemNotificationCreatedAt?: string | Date | null;
   pendingCount?: number;
   pendingEmployees?: Array<{ employeeId: string; employeeName: string }>;
 };
@@ -145,6 +149,7 @@ const getReminderRecipients = (log: AutomationLog): ReminderRecipientLog[] => {
   return [
     ...(details.employeeReminders?.recipientDetails || []),
     ...(details.managerReminders?.recipientDetails || []),
+    ...(details.combinedWecomReminders?.recipientDetails || []),
     ...(details.departmentProgress?.recipientDetails || []),
   ];
 };
@@ -160,8 +165,9 @@ const getReminderSummary = (log: AutomationLog) => {
   return [
     `员工待提交 ${employee.pendingCount ?? 0} 人 / 企微 ${employee.wecomCount ?? 0}`,
     `经理待评分 ${manager.pendingCount ?? 0} 条 / 企微 ${manager.wecomCount ?? 0}`,
+    details.combinedWecomReminders ? `综合催办 ${details.combinedWecomReminders.recipientCount ?? 0} 人 / 企微 ${details.combinedWecomReminders.wecomCount ?? 0}` : '',
     `部门进度接收 ${department.recipientCount ?? 0} 人`,
-  ].join('；');
+  ].filter(Boolean).join('；');
 };
 
 export default function LogManagement() {
@@ -631,10 +637,18 @@ export default function LogManagement() {
                                   {recipients.map((recipient, index) => (
                                     <Badge
                                       key={`${recipient.taskType}-${recipient.employeeId}-${index}`}
-                                      className={recipient.sent ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}
+                                      className={
+                                        recipient.systemNotificationRead === true
+                                          ? 'bg-blue-100 text-blue-700'
+                                          : recipient.sent
+                                            ? 'bg-emerald-100 text-emerald-700'
+                                            : 'bg-amber-100 text-amber-800'
+                                      }
                                       title={[
                                         recipient.wecomUserId ? `企微：${recipient.wecomUserId}` : '',
                                         recipient.reason ? `原因：${recipient.reason}` : '',
+                                        recipient.systemNotificationReadStatus ? `站内通知：${recipient.systemNotificationReadStatus}` : '',
+                                        recipient.systemNotificationReadAt ? `已读时间：${formatTime(recipient.systemNotificationReadAt)}` : '',
                                         recipient.pendingEmployees?.length
                                           ? `待处理：${recipient.pendingEmployees.map((item) => item.employeeName).join('、')}`
                                           : '',
@@ -643,6 +657,7 @@ export default function LogManagement() {
                                       {recipient.employeeName || recipient.employeeId || '未知'}
                                       {recipient.taskType ? ` · ${recipient.taskType}` : ''}
                                       {recipient.sent ? ' · 已发' : ` · ${recipient.reason || '未发'}`}
+                                      {recipient.systemNotificationReadStatus ? ` · 系统${recipient.systemNotificationReadStatus}` : ''}
                                     </Badge>
                                   ))}
                                 </div>

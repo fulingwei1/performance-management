@@ -63,8 +63,6 @@ interface ScoringDialogProps {
   setMonthlyStarCategory: (value: string) => void;
   monthlyStarReason: string;
   setMonthlyStarReason: (value: string) => void;
-  monthlyStarPublic: boolean;
-  setMonthlyStarPublic: (value: boolean) => void;
   totalScore: number;
   metricScores?: any[];
   setMetricScores?: (updater: (prev: any[] | null) => any[] | null) => void;
@@ -91,7 +89,6 @@ export function ScoringDialog({
   monthlyStarRecommended, setMonthlyStarRecommended,
   monthlyStarCategory, setMonthlyStarCategory,
   monthlyStarReason, setMonthlyStarReason,
-  monthlyStarPublic, setMonthlyStarPublic,
   totalScore, metricScores, setMetricScores, loading, interviewFormUploading = false, onInterviewFormUpload, onReportNonParticipation, onSubmit
 }: ScoringDialogProps) {
   const [selectedKeywords, setSelectedKeywords] = useState<string[]>(evaluationKeywords || []);
@@ -578,11 +575,11 @@ export function ScoringDialog({
                     <CardHeader className="pb-3">
                       <div className="flex items-start justify-between gap-4">
                         <div>
-                          <CardTitle className="text-sm font-medium">每月之星推荐</CardTitle>
-                          <p className="text-xs text-gray-500 mt-1">如本月表现突出，可顺手推荐；HR 后续汇总评选。</p>
+                          <CardTitle className="text-sm font-medium">每月之星提报</CardTitle>
+                          <p className="text-xs text-gray-500 mt-1">部门经理提报即记录，HR 只汇总名单，不走审批和公示。</p>
                         </div>
                         <div className="flex items-center gap-2">
-                          <Label htmlFor="monthly-star-toggle" className="text-sm">推荐</Label>
+                          <Label htmlFor="monthly-star-toggle" className="text-sm">提报</Label>
                           <Switch
                             id="monthly-star-toggle"
                             checked={monthlyStarRecommended}
@@ -600,7 +597,7 @@ export function ScoringDialog({
                       <CardContent className="space-y-4">
                         <div className="grid gap-4 md:grid-cols-2">
                           <div className="space-y-2">
-                            <Label>推荐类型<span className="text-red-500 ml-1">*</span></Label>
+                            <Label>提报类型<span className="text-red-500 ml-1">*</span></Label>
                             <Select value={monthlyStarCategory} onValueChange={setMonthlyStarCategory}>
                               <SelectTrigger>
                                 <SelectValue placeholder="选择每月之星类型" />
@@ -612,18 +609,14 @@ export function ScoringDialog({
                               </SelectContent>
                             </Select>
                           </div>
-                          <div className="flex items-center justify-between rounded-lg border bg-white px-4 py-3">
-                            <div>
-                              <Label htmlFor="monthly-star-public" className="text-sm">进入公示名单</Label>
-                              <p className="text-xs text-gray-500">关闭后仅作为内部推荐草稿</p>
-                            </div>
-                            <Switch id="monthly-star-public" checked={monthlyStarPublic} onCheckedChange={setMonthlyStarPublic} />
+                          <div className="rounded-lg border bg-white px-4 py-3 text-sm text-gray-600">
+                            提报后进入 HR 每月之星汇总表；本系统不设置审批、公示和现金奖励金额。
                           </div>
                         </div>
                         <div className="space-y-2">
-                          <Label>推荐理由<span className="text-red-500 ml-1">*</span></Label>
+                          <Label>提报理由<span className="text-red-500 ml-1">*</span></Label>
                           <Textarea
-                            placeholder="请用具体事例说明推荐理由，例如：解决关键技术问题、主动支援项目、持续改进效率等..."
+                            placeholder="请用具体事例说明提报理由，例如：解决关键技术问题、主动支援项目、持续改进效率等..."
                             value={monthlyStarReason}
                             onChange={(event) => setMonthlyStarReason(event.target.value)}
                             className="min-h-[110px] resize-none"
@@ -672,7 +665,7 @@ export function ScoringDialog({
             )}
             {monthlyStarRecommended && (!monthlyStarCategory || monthlyStarReason.trim().length < 10) && managerComment && nextMonthWorkArrangement && (
               <span className="text-orange-600 flex items-center gap-1">
-                <AlertCircle className="w-4 h-4" />每月之星推荐需要类型和推荐理由
+                <AlertCircle className="w-4 h-4" />每月之星提报需要类型和提报理由
               </span>
             )}
           </div>

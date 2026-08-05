@@ -36,14 +36,12 @@ export default function MonthlyStars() {
     load();
   }, [month]);
 
-  const publicCount = records.filter((record) => record.monthlyStarPublic !== false).length;
-
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">每月之星</h1>
-          <p className="text-gray-500 mt-1">汇总经理在打绩效时顺手推荐的候选人，HR 可用于月度评选。</p>
+          <p className="text-gray-500 mt-1">汇总部门经理在打绩效时提报的每月之星；提报即记录，不走审批和公示。</p>
         </div>
         <div className="flex items-center gap-3">
           <div className="relative">
@@ -62,7 +60,7 @@ export default function MonthlyStars() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-gray-500">推荐总数</p>
+                <p className="text-sm text-gray-500">提报总数</p>
                 <p className="text-3xl font-bold">{records.length}</p>
               </div>
               <Award className="w-9 h-9 text-purple-500" />
@@ -73,8 +71,8 @@ export default function MonthlyStars() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-gray-500">公示候选</p>
-                <p className="text-3xl font-bold">{publicCount}</p>
+                <p className="text-sm text-gray-500">已提报</p>
+                <p className="text-3xl font-bold">{records.length}</p>
               </div>
               <Star className="w-9 h-9 text-amber-500" />
             </div>
@@ -82,15 +80,15 @@ export default function MonthlyStars() {
         </Card>
         <Card>
           <CardContent className="pt-6">
-            <p className="text-sm text-gray-500">推荐口径</p>
-            <p className="mt-2 text-sm text-gray-700">部门负责人每月推荐，需有具体事例或贡献说明。</p>
+            <p className="text-sm text-gray-500">提报口径</p>
+            <p className="mt-2 text-sm text-gray-700">部门经理提报即可；系统只记录线下礼品卡名单，不设置现金金额。</p>
           </CardContent>
         </Card>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">{month} 推荐明细</CardTitle>
+          <CardTitle className="text-lg">{month} 提报明细</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
@@ -99,11 +97,11 @@ export default function MonthlyStars() {
                 <TableRow className="bg-gray-50">
                   <TableHead>员工</TableHead>
                   <TableHead>部门</TableHead>
-                  <TableHead>推荐类型</TableHead>
+                  <TableHead>提报类型</TableHead>
                   <TableHead>综合得分</TableHead>
-                  <TableHead>推荐理由</TableHead>
+                  <TableHead>提报理由</TableHead>
                   <TableHead>经理</TableHead>
-                  <TableHead>状态</TableHead>
+                  <TableHead>记录状态</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -115,7 +113,7 @@ export default function MonthlyStars() {
                     <TableCell><ScoreDisplay score={record.totalScore || 0} showLabel={false} size="sm" /></TableCell>
                     <TableCell className="max-w-xl whitespace-pre-wrap text-sm text-gray-700">{record.monthlyStarReason || '-'}</TableCell>
                     <TableCell>{record.assessorName || record.assessorId}</TableCell>
-                    <TableCell>{record.monthlyStarPublic === false ? <Badge variant="outline">内部草稿</Badge> : <Badge>公示候选</Badge>}</TableCell>
+                    <TableCell><Badge>已提报</Badge></TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -124,7 +122,7 @@ export default function MonthlyStars() {
           {records.length === 0 && (
             <div className="py-12 text-center text-gray-500">
               <Award className="mx-auto mb-3 h-10 w-10 text-gray-300" />
-              暂无经理推荐
+              暂无经理提报
             </div>
           )}
         </CardContent>

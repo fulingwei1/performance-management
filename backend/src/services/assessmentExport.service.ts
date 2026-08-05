@@ -145,9 +145,9 @@ export async function exportMonthlyAssessments(options: ExportOptions = {}): Pro
       { header: '三级/小组', key: 'subDepartment', width: 22 },
       { header: '总分', key: 'totalScore', width: 10 },
       { header: '公司排名', key: 'companyRank', width: 10 },
-      { header: '推荐类别', key: 'monthlyStarCategory', width: 18 },
-      { header: '推荐理由', key: 'monthlyStarReason', width: 45 },
-      { header: '是否公开展示', key: 'monthlyStarPublic', width: 14 },
+      { header: '提报类别', key: 'monthlyStarCategory', width: 18 },
+      { header: '提报理由', key: 'monthlyStarReason', width: 45 },
+      { header: '记录状态', key: 'monthlyStarStatus', width: 14 },
       { header: '评分经理', key: 'assessorName', width: 15 },
     ];
     styleHeader(starSheet, 'FFF4B183');
@@ -164,7 +164,7 @@ export async function exportMonthlyAssessments(options: ExportOptions = {}): Pro
           companyRank: assessment.companyRank || '',
           monthlyStarCategory: assessment.monthlyStarCategory || '',
           monthlyStarReason: assessment.monthlyStarReason || '',
-          monthlyStarPublic: booleanLabel(assessment.monthlyStarPublic),
+          monthlyStarStatus: '已提报',
           assessorName: assessment.assessorName || '',
         });
       });

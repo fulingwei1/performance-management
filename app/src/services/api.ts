@@ -383,6 +383,50 @@ export const exportApi = {
 };
 
 export const salaryIntegrationApi = {
+  getMyPayslip: (period?: string) =>
+    request(`/integrations/salary/my-payslip${buildQueryString({ period })}`),
+
+  submitMyPayslipDispute: (data: { period: string; reason: string; contactHint?: string }) => request('/integrations/salary/my-payslip/dispute', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  }),
+
+  getPayrollDisputes: (params?: { period?: string; status?: 'open' | 'resolved' | 'all' }) =>
+    request(`/integrations/salary/payroll-disputes${buildQueryString(params as Record<string, QueryValue> | undefined)}`),
+
+  resolvePayrollDispute: (id: number | string, resolutionNote: string) => request(`/integrations/salary/payroll-disputes/${encodeURIComponent(String(id))}/resolve`, {
+    method: 'POST',
+    body: JSON.stringify({ resolutionNote }),
+  }),
+
+  getPayrollReviewWorkbench: (params?: { period?: string }) =>
+    request(`/integrations/salary/payroll-review${buildQueryString(params as Record<string, QueryValue> | undefined)}`),
+
+  confirmPayrollAttendance: (data: { period: string; note?: string }) => request('/integrations/salary/payroll-review/attendance-confirm', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  }),
+
+  setPayrollReviewDeadline: (data: { period: string; deadline: string }) => request('/integrations/salary/payroll-review/deadline', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  }),
+
+  lockPayrollReviewFinal: (data: { period: string; note?: string }) => request('/integrations/salary/payroll-review/final-lock', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  }),
+
+  checkPayrollFinalRelease: (data: { period: string }) => request('/integrations/salary/payroll-review/final-release-check', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  }),
+
+  sendPayrollReviewReminders: (data: { period: string; resend?: boolean; resendMode?: 'unsent' | 'failed' | 'unviewed' | 'all' }) => request('/integrations/salary/payroll-review/send-reminders', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  }),
+
   getQuarterlyCoefficients: (year: number, quarter: number) =>
     request(`/integrations/salary/quarterly-coefficients?year=${encodeURIComponent(String(year))}&quarter=${encodeURIComponent(String(quarter))}`),
 
@@ -457,6 +501,16 @@ export const logApi = {
     page?: number;
     limit?: number;
   }) => request(`/automation/logs${buildQueryString(params as Record<string, QueryValue> | undefined)}`),
+};
+
+export const reminderTrackingApi = {
+  recordViewed: (payload: {
+    month: string;
+    scope?: 'employee_summary' | 'manager_scoring' | 'performance';
+  }) => request('/automation/reminder-viewed', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  }),
 };
 
 // 考核结果发布相关API

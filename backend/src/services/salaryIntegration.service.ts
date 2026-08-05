@@ -9,6 +9,8 @@ import {
   getPerformanceRankingConfig,
   isParticipatingRecord,
 } from './performanceRankingConfig.service';
+import { resolveEmployeeWecomUserId } from './wecomDirectory.service';
+import { sendAppMessage } from './wecomWebhook.service';
 
 type PushPeriodType = 'monthly' | 'quarterly';
 
@@ -107,6 +109,321 @@ const getSummaryValue = (summary: any, camelKey: string, snakeKey: string): any 
 );
 
 export class SalaryIntegrationService {
+  static async getEmployeePayslip(employee: { id: string; name: string }, period?: string): Promise<any> {
+    const employeeName = String(employee?.name || '').trim();
+    if (!employeeName) {
+      return { success: false, message: '当前登录用户缺少姓名，不能查询工资条' };
+    }
+
+    try {
+      const response = await this.getFromSalary('/api/integrations/performance/employee-payslip', {
+        name: employeeName,
+        period: String(period || '').trim(),
+      });
+      return response.data;
+    } catch (error: any) {
+      const message = error?.response?.data?.message || error.message || '薪资系统查询失败';
+      return {
+        success: false,
+        message: `工资条查询失败：${message}`,
+      };
+    }
+  }
+
+  static async submitEmployeePayslipDispute(
+    employee: { id: string; name: string },
+    payload: { period?: string; reason: string; contactHint?: string },
+  ): Promise<any> {
+    const employeeName = String(employee?.name || '').trim();
+    if (!employeeName) {
+      return { success: false, message: '当前登录用户缺少姓名，不能提交工资异议' };
+    }
+
+    try {
+      const response = await this.postToSalary('/api/integrations/performance/employee-payslip/dispute', {
+        name: employeeName,
+        period: String(payload.period || '').trim(),
+        dispute_reason: String(payload.reason || '').trim(),
+        contact_hint: String(payload.contactHint || '').trim(),
+      });
+      return response.data;
+    } catch (error: any) {
+      const message = error?.response?.data?.message || error.message || '薪资系统提交失败';
+      return {
+        success: false,
+        message: `工资异议提交失败：${message}`,
+      };
+    }
+  }
+
+  static async listPayrollDisputes(viewer: {
+    id: string;
+    name: string;
+    role: string;
+    department?: string;
+    subDepartment?: string;
+    scopedEmployeeNames?: string[];
+  }, filters: { period?: string; status?: string }): Promise<any> {
+    try {
+      const response = await this.postToSalary('/api/integrations/performance/employee-payslip/disputes/search', {
+        viewerId: viewer.id,
+        viewerName: viewer.name,
+        viewerRole: viewer.role,
+        viewerDepartment: viewer.department || '',
+        viewerSubDepartment: viewer.subDepartment || '',
+        scopedEmployeeNames: viewer.scopedEmployeeNames || [],
+        period: String(filters.period || '').trim(),
+        status: String(filters.status || '').trim(),
+      });
+      return response.data;
+    } catch (error: any) {
+      const message = error?.response?.data?.message || error.message || '薪资系统查询失败';
+      return {
+        success: false,
+        message: `工资异议查询失败：${message}`,
+      };
+    }
+  }
+
+  static async resolvePayrollDispute(viewer: {
+    id: string;
+    name: string;
+    role: string;
+  }, disputeId: number, resolutionNote: string): Promise<any> {
+    try {
+      const response = await this.postToSalary(`/api/integrations/performance/employee-payslip/disputes/${disputeId}/resolve`, {
+        viewerId: viewer.id,
+        viewerName: viewer.name,
+        viewerRole: viewer.role,
+        resolutionNote,
+      });
+      return response.data;
+    } catch (error: any) {
+      const message = error?.response?.data?.message || error.message || '薪资系统处理失败';
+      return {
+        success: false,
+        message: `工资异议处理失败：${message}`,
+      };
+    }
+  }
+
+  static async getPayrollReviewWorkbench(viewer: {
+    id: string;
+    name: string;
+    role: string;
+  }, filters: { period?: string }): Promise<any> {
+    try {
+      const response = await this.postToSalary('/api/integrations/performance/payroll-review/workbench', {
+        viewerId: viewer.id,
+        viewerName: viewer.name,
+        viewerRole: viewer.role,
+        period: String(filters.period || '').trim(),
+      });
+      return response.data;
+    } catch (error: any) {
+      const message = error?.response?.data?.message || error.message || '薪资系统查询失败';
+      return {
+        success: false,
+        message: `工资核对工作台查询失败：${message}`,
+      };
+    }
+  }
+
+  static async confirmPayrollAttendance(viewer: {
+    id: string;
+    name: string;
+    role: string;
+  }, payload: { period?: string; note?: string }): Promise<any> {
+    try {
+      const response = await this.postToSalary('/api/integrations/performance/payroll-review/attendance-confirm', {
+        viewerId: viewer.id,
+        viewerName: viewer.name,
+        viewerRole: viewer.role,
+        period: String(payload.period || '').trim(),
+        note: String(payload.note || '').trim(),
+      });
+      return response.data;
+    } catch (error: any) {
+      const message = error?.response?.data?.message || error.message || '薪资系统确认失败';
+      return {
+        success: false,
+        message: `考勤核算确认失败：${message}`,
+      };
+    }
+  }
+
+  static async setPayrollReviewDeadline(viewer: {
+    id: string;
+    name: string;
+    role: string;
+  }, payload: { period?: string; deadline?: string }): Promise<any> {
+    try {
+      const response = await this.postToSalary('/api/integrations/performance/payroll-review/deadline', {
+        viewerId: viewer.id,
+        viewerName: viewer.name,
+        viewerRole: viewer.role,
+        period: String(payload.period || '').trim(),
+        deadline: String(payload.deadline || '').trim(),
+      });
+      return response.data;
+    } catch (error: any) {
+      const message = error?.response?.data?.message || error.message || '薪资系统设置失败';
+      return {
+        success: false,
+        message: `核对截止时间设置失败：${message}`,
+      };
+    }
+  }
+
+  static async sendPayrollReviewReminders(viewer: {
+    id: string;
+    name: string;
+    role: string;
+  }, payload: { period?: string; resend?: boolean; resendMode?: 'unsent' | 'failed' | 'unviewed' | 'all' }): Promise<any> {
+    const workbenchResult = await this.getPayrollReviewWorkbench(viewer, { period: payload.period });
+    if (workbenchResult.success === false) return workbenchResult;
+
+    const data = workbenchResult.data || {};
+    if (!data.batch) {
+      return { success: false, message: '当前月份还没有可查询工资批次，不能发送员工核对提醒' };
+    }
+    if (!data.attendance_confirmation?.confirmed) {
+      return { success: false, message: '请先完成旷敏/HR 考勤核算确认，再发送员工核对提醒' };
+    }
+    if (data.final_lock?.locked) {
+      return { success: false, message: '工资核对已定稿锁定，不能再发送或重发核对提醒' };
+    }
+
+    const period = String(data.period || payload.period || '').trim();
+    const employees = await EmployeeModel.findAll();
+    const activeByName = new Map(
+      employees
+        .filter((employee: any) => !employee.status || employee.status === 'active')
+        .map((employee: any) => [String(employee.name || '').trim(), employee]),
+    );
+    const reviewUrl = this.buildPayrollReviewUrl(period);
+    const items = Array.isArray(data.items) ? data.items : [];
+    const resendMode = payload.resendMode || (payload.resend === true ? 'all' : 'unsent');
+    const targets = items.filter((item: any) => {
+      if (!String(item?.employee_name || '').trim()) return false;
+      if (resendMode === 'all') return true;
+      if (resendMode === 'failed') return item.sent_status === 'failed';
+      if (resendMode === 'unviewed') return Boolean(item.sent_at) && !item.viewed_at && item.review_status !== 'disputed';
+      return !item.sent_at;
+    });
+
+    const sendRecords: Array<{ employeeName: string; wecomUserId?: string; sent: boolean; reason?: string }> = [];
+    for (const item of targets) {
+      const employeeName = String(item.employee_name || '').trim();
+      const employee = activeByName.get(employeeName);
+      let sent = false;
+      let reason = '';
+      let wecomUserId = '';
+
+      if (!employee) {
+        reason = '绩效系统未匹配到在职员工';
+      } else {
+        const resolved = await resolveEmployeeWecomUserId({
+          id: String(employee.id || '').trim(),
+          name: String(employee.name || '').trim(),
+          wecomUserId: String(employee.wecomUserId || '').trim(),
+        });
+        wecomUserId = resolved || '';
+        if (!wecomUserId) {
+          reason = '未匹配到企业微信用户ID';
+        } else {
+          sent = await sendAppMessage(wecomUserId, [
+            `### ${period} 工资核对提醒`,
+            '',
+            `请登录绩效系统查看自己的工资条和核算明细。`,
+            '',
+            `- 税前工资：${item.gross_salary ?? '-'}`,
+            `- 实发工资：${item.net_salary ?? '-'}`,
+            '',
+            `如有异议，请在工资条页面提交工资异议；无异议则无需反馈。`,
+            '',
+            `[打开工资条](${reviewUrl})`,
+          ].join('\n'));
+          if (!sent) reason = '企业微信发送失败';
+        }
+      }
+
+      sendRecords.push({ employeeName, wecomUserId, sent, ...(reason ? { reason } : {}) });
+    }
+
+    if (sendRecords.length > 0) {
+      await this.postToSalary('/api/integrations/performance/payroll-review/send-records', {
+        viewerId: viewer.id,
+        viewerName: viewer.name,
+        viewerRole: viewer.role,
+        period,
+        records: sendRecords,
+      });
+    }
+
+    const sentCount = sendRecords.filter((record) => record.sent).length;
+    const failedCount = sendRecords.length - sentCount;
+    return {
+      success: true,
+      message: `工资核对提醒处理完成：成功 ${sentCount} 人，失败 ${failedCount} 人`,
+      data: {
+        period,
+        resendMode,
+        targetCount: targets.length,
+        sentCount,
+        failedCount,
+        records: sendRecords,
+      },
+    };
+  }
+
+  static async lockPayrollReviewFinal(viewer: {
+    id: string;
+    name: string;
+    role: string;
+  }, payload: { period?: string; note?: string }): Promise<any> {
+    try {
+      const response = await this.postToSalary('/api/integrations/performance/payroll-review/final-lock', {
+        viewerId: viewer.id,
+        viewerName: viewer.name,
+        viewerRole: viewer.role,
+        period: String(payload.period || '').trim(),
+        note: String(payload.note || '').trim(),
+      });
+      return response.data;
+    } catch (error: any) {
+      const message = error?.response?.data?.message || error.message || '薪资系统锁定失败';
+      return {
+        success: false,
+        message: `工资定稿锁定失败：${message}`,
+        data: error?.response?.data?.data,
+      };
+    }
+  }
+
+  static async checkPayrollFinalRelease(viewer: {
+    id: string;
+    name: string;
+    role: string;
+  }, payload: { period?: string }): Promise<any> {
+    try {
+      const response = await this.postToSalary('/api/integrations/performance/payroll-review/final-release-check', {
+        viewerId: viewer.id,
+        viewerName: viewer.name,
+        viewerRole: viewer.role,
+        period: String(payload.period || '').trim(),
+      });
+      return response.data;
+    } catch (error: any) {
+      const message = error?.response?.data?.message || error.message || '薪资系统校验失败';
+      return {
+        success: false,
+        message: `最终发放校验失败：${message}`,
+        data: error?.response?.data?.data,
+      };
+    }
+  }
+
   static async buildQuarterlyCoefficientDataset(year: number, quarter: number): Promise<QuarterlyCoefficientDataset> {
     if (!year || !quarter || quarter < 1 || quarter > 4) {
       throw new Error('请提供有效的 year 和 quarter (1-4)');
@@ -435,6 +752,34 @@ export class SalaryIntegrationService {
 
     return axios.post(`${salaryBaseUrl}${path}`, payload, {
       headers,
+      timeout: 30000,
+    });
+  }
+
+  private static buildPayrollReviewUrl(period: string): string {
+    const configured = String(process.env.PERFORMANCE_SYSTEM_URL || '').trim().replace(/\/+$/, '');
+    const path = `/employee/payroll?period=${encodeURIComponent(period)}`;
+    return configured ? `${configured}${path}` : path;
+  }
+
+  private static async getFromSalary(path: string, params: Record<string, unknown>) {
+    const salaryBaseUrl = getSalaryBaseUrl();
+    const pushToken = getSalaryPushToken();
+
+    if (!salaryBaseUrl) {
+      throw new Error('未配置薪资系统地址 SALARY_SYSTEM_BASE_URL');
+    }
+    if (!pushToken) {
+      throw new Error('未配置薪资系统推送 token SALARY_SYSTEM_PUSH_TOKEN，不能调用薪资系统接口');
+    }
+
+    const headers: Record<string, string> = {
+      'X-Performance-Push-Token': pushToken,
+    };
+
+    return axios.get(`${salaryBaseUrl}${path}`, {
+      headers,
+      params,
       timeout: 30000,
     });
   }

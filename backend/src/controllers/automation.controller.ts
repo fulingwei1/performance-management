@@ -9,6 +9,7 @@ import { validateTaskCreationMonth } from '../utils/assessmentMonthGuard';
 import { query } from '../config/database';
 import logger from '../config/logger';
 import { randomUUID } from 'crypto';
+import { NotificationModel } from '../models/notification.model';
 
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/;
 type AutomationJobType = 'generate_tasks' | 'send_reminders' | 'publish_results' | 'generate_demo_data' | 'clear_demo_data' | 'generate_employee_task' | 'delete_employee_task' | 'remind_employee_task';
@@ -182,6 +183,113 @@ async function writeBatchEmployeeTaskLog(
     mode: 'batch',
     ...details,
   }, durationMs);
+}
+
+const parseLogDetails = (details: unknown): Record<string, any> => {
+  if (!details) return {};
+  if (typeof details === 'string') {
+    try {
+      const parsed = JSON.parse(details);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+  return typeof details === 'object' ? details as Record<string, any> : {};
+};
+
+const recipientDetailKeys = [
+  ['employeeReminders', 'recipientDetails'],
+  ['managerReminders', 'recipientDetails'],
+  ['combinedWecomReminders', 'recipientDetails'],
+  ['departmentProgress', 'recipientDetails'],
+] as const;
+
+const notificationMatchesRecipient = (notification: any, month: string, taskType: string): boolean => {
+  const text = `${notification.title || ''} ${notification.content || ''} ${notification.link || ''}`;
+  if (month && !text.includes(month)) return false;
+  if (taskType.includes('员工') || taskType.includes('总结')) {
+    return text.includes('工作总结') || text.includes('/employee/summary');
+  }
+  if (taskType.includes('经理') || taskType.includes('评分') || taskType.includes('打分')) {
+    return text.includes('评分') || text.includes('打分') || text.includes('/manager/dashboard');
+  }
+  return /绩效|工作总结|评分|打分|employee\/summary|manager\/dashboard/.test(text);
+};
+
+async function enrichReminderReadStatus(logs: any[]): Promise<any[]> {
+  const userIds = Array.from(new Set(
+    logs.flatMap((log) => {
+      const details = parseLogDetails(log.details);
+      return recipientDetailKeys.flatMap(([section, key]) => {
+        const recipients = details?.[section]?.[key];
+        return Array.isArray(recipients)
+          ? recipients.map((recipient: any) => String(recipient.employeeId || '').trim()).filter(Boolean)
+          : [];
+      });
+    }),
+  ));
+  if (userIds.length === 0) return logs;
+
+  let notifications: any[] = [];
+  try {
+    await NotificationModel.ensureReadAtColumn();
+    notifications = await query(`
+      SELECT user_id, title, content, link, read, read_at, created_at
+      FROM notifications
+      WHERE user_id = ANY($1::text[])
+        AND type IN ('reminder', 'deadline')
+        AND created_at >= NOW() - ($2::int * INTERVAL '1 day')
+      ORDER BY created_at DESC
+    `, [userIds, 180]);
+  } catch (error) {
+    logger.warn(`[Automation] 读取催办已读状态失败: ${error}`);
+    return logs;
+  }
+
+  const notificationsByUser = new Map<string, any[]>();
+  for (const notification of notifications) {
+    const userId = String(notification.user_id || notification.userId || '');
+    if (!userId) continue;
+    const list = notificationsByUser.get(userId) || [];
+    list.push(notification);
+    notificationsByUser.set(userId, list);
+  }
+
+  return logs.map((log) => {
+    const taskType = String(log.task_type || log.job_type || '');
+    if (taskType !== 'send_reminders') return log;
+
+    const details = parseLogDetails(log.details);
+    const month = String(log.month || details.month || '').trim();
+
+    for (const [section, key] of recipientDetailKeys) {
+      const recipients = details?.[section]?.[key];
+      if (!Array.isArray(recipients)) continue;
+      details[section][key] = recipients.map((recipient: any) => {
+        const recipientId = String(recipient.employeeId || '').trim();
+        const recipientTaskType = String(recipient.taskType || '');
+        const matched = (notificationsByUser.get(recipientId) || [])
+          .find((notification) => notificationMatchesRecipient(notification, month, recipientTaskType));
+        if (!matched) {
+          return {
+            ...recipient,
+            systemNotificationRead: null,
+            systemNotificationReadStatus: '无站内通知',
+          };
+        }
+        return {
+          ...recipient,
+          systemNotificationRead: matched.read === true,
+          systemNotificationReadStatus: matched.read === true ? '已读' : '未读',
+          systemNotificationReadAt: matched.read_at || null,
+          systemNotificationCreatedAt: matched.created_at || null,
+        };
+      });
+    }
+
+    return { ...log, details };
+  });
 }
 
 export const automationController = {
@@ -653,10 +761,36 @@ export const automationController = {
     const countResult = await query('SELECT COUNT(*) FROM automation_logs');
     const total = Number((countResult as any[])[0]?.count || 0);
 
+    const enrichedLogs = await enrichReminderReadStatus(result);
+
     res.json({
       success: true,
-      data: result,
+      data: enrichedLogs,
       pagination: { page, limit, total }
+    });
+  }),
+
+  recordReminderViewed: asyncHandler(async (req: Request, res: Response) => {
+    const userId = String(req.user?.userId || req.userId || '').trim();
+    const month = String(req.body?.month || req.query?.month || '').trim();
+    const rawScope = String(req.body?.scope || req.query?.scope || 'performance').trim();
+    const scope = rawScope === 'employee_summary' || rawScope === 'manager_scoring'
+      ? rawScope
+      : 'performance';
+
+    if (!userId) {
+      res.status(401).json({ success: false, message: '未认证' });
+      return;
+    }
+    if (!monthPattern.test(month)) {
+      res.status(400).json({ success: false, message: '请选择正确月份（YYYY-MM）' });
+      return;
+    }
+
+    const updatedCount = await NotificationModel.markPerformanceReminderViewed(userId, month, scope);
+    res.json({
+      success: true,
+      data: { month, scope, updatedCount },
     });
   }),
 

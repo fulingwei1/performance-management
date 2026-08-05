@@ -10,7 +10,11 @@ import {
   HomeIcon,
   StarIcon,
   Squares2X2Icon,
+  WalletIcon,
   UserGroupIcon,
+  DocumentCheckIcon,
+  ExclamationTriangleIcon,
+  ArrowRightOnRectangleIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline';
 import { useAuthStore } from '../../stores/authStore';
@@ -27,13 +31,16 @@ interface NavItem {
 const roleNavItems: Record<UserRole, NavItem[]> = {
   employee: [
     { name: '工作台', path: '/employee/dashboard', icon: HomeIcon },
+    { name: '工资条', path: '/employee/payroll', icon: WalletIcon },
   ],
   manager: [
     { name: '工作台', path: '/manager/dashboard', icon: HomeIcon },
+    { name: '工资异议', path: '/manager/payroll-disputes', icon: ExclamationTriangleIcon },
     { name: '考核模板', path: '/manager/assessment-templates', icon: Cog6ToothIcon },
   ],
   gm: [
     { name: '数据分析', path: '/gm/analytics', icon: ChartBarIcon },
+    { name: '工资异议', path: '/gm/payroll-disputes', icon: ExclamationTriangleIcon },
   ],
   hr: [
     { name: '管理员工作台', path: '/hr/dashboard', icon: HomeIcon },
@@ -42,6 +49,8 @@ const roleNavItems: Record<UserRole, NavItem[]> = {
     { name: '数据管理', path: '/hr/data-io', icon: Squares2X2Icon },
     { name: '考核配置', path: '/hr/assessment-config', icon: Cog6ToothIcon },
     { name: '每月之星', path: '/hr/monthly-stars', icon: StarIcon },
+    { name: '工资核对', path: '/hr/payroll-review', icon: DocumentCheckIcon },
+    { name: '工资异议', path: '/hr/payroll-disputes', icon: ExclamationTriangleIcon },
     { name: '满意度统计', path: '/hr/satisfaction-survey', icon: ChatBubbleLeftRightIcon },
     { name: '手动触发', path: '/hr/monthly-automation', icon: BoltIcon },
     { name: '日志管理', path: '/hr/logs', icon: ClipboardDocumentListIcon },
@@ -53,6 +62,8 @@ const roleNavItems: Record<UserRole, NavItem[]> = {
     { name: '数据管理', path: '/hr/data-io', icon: Squares2X2Icon },
     { name: '考核配置', path: '/hr/assessment-config', icon: Cog6ToothIcon },
     { name: '每月之星', path: '/hr/monthly-stars', icon: StarIcon },
+    { name: '工资核对', path: '/hr/payroll-review', icon: DocumentCheckIcon },
+    { name: '工资异议', path: '/hr/payroll-disputes', icon: ExclamationTriangleIcon },
     { name: '满意度统计', path: '/hr/satisfaction-survey', icon: ChatBubbleLeftRightIcon },
     { name: '手动触发', path: '/hr/monthly-automation', icon: BoltIcon },
     { name: '日志管理', path: '/hr/logs', icon: ClipboardDocumentListIcon },
@@ -62,7 +73,7 @@ const roleNavItems: Record<UserRole, NavItem[]> = {
 export const MobileNav: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const location = useLocation();
-  const { user } = useAuthStore();
+  const { user, logout } = useAuthStore();
 
   const role = (user?.role || 'employee') as UserRole;
   const effectiveRoles = Array.isArray(user?.roles) && user.roles.length > 0 ? user.roles : [role];
@@ -108,6 +119,10 @@ export const MobileNav: React.FC = () => {
 
   const toggleMenu = () => setIsOpen((prev) => !prev);
   const isActive = (path: string) => location.pathname === path || location.pathname.startsWith(`${path}/`);
+  const handleLogout = () => {
+    setIsOpen(false);
+    logout();
+  };
 
   return (
     <>
@@ -130,7 +145,7 @@ export const MobileNav: React.FC = () => {
       )}
 
       <div
-        className={`md:hidden fixed top-0 left-0 h-full w-72 bg-white shadow-lg transform transition-transform duration-300 z-50 ${
+        className={`md:hidden fixed top-0 left-0 h-full w-72 bg-white shadow-lg transform transition-transform duration-300 z-50 flex flex-col ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -150,7 +165,7 @@ export const MobileNav: React.FC = () => {
           )}
         </div>
 
-        <nav className="p-4">
+        <nav className="p-4 flex-1 overflow-y-auto">
           <ul className="space-y-2">
             {filteredItems.map((item) => {
               const Icon = item.icon;
@@ -173,6 +188,17 @@ export const MobileNav: React.FC = () => {
             })}
           </ul>
         </nav>
+
+        <div className="border-t border-gray-200 p-4">
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex w-full items-center rounded-md px-4 py-3 text-left font-medium text-red-600 transition-colors hover:bg-red-50"
+          >
+            <ArrowRightOnRectangleIcon className="mr-3 h-5 w-5" />
+            <span>退出登录</span>
+          </button>
+        </div>
       </div>
 
       <div className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-white border-t border-gray-200 flex items-center justify-around z-30">
