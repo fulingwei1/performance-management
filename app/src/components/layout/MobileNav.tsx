@@ -14,6 +14,7 @@ import {
   UserGroupIcon,
   DocumentCheckIcon,
   ExclamationTriangleIcon,
+  ArrowRightOnRectangleIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline';
 import { useAuthStore } from '../../stores/authStore';
@@ -72,7 +73,7 @@ const roleNavItems: Record<UserRole, NavItem[]> = {
 export const MobileNav: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const location = useLocation();
-  const { user } = useAuthStore();
+  const { user, logout } = useAuthStore();
 
   const role = (user?.role || 'employee') as UserRole;
   const effectiveRoles = Array.isArray(user?.roles) && user.roles.length > 0 ? user.roles : [role];
@@ -118,6 +119,10 @@ export const MobileNav: React.FC = () => {
 
   const toggleMenu = () => setIsOpen((prev) => !prev);
   const isActive = (path: string) => location.pathname === path || location.pathname.startsWith(`${path}/`);
+  const handleLogout = () => {
+    setIsOpen(false);
+    logout();
+  };
 
   return (
     <>
@@ -140,7 +145,7 @@ export const MobileNav: React.FC = () => {
       )}
 
       <div
-        className={`md:hidden fixed top-0 left-0 h-full w-72 bg-white shadow-lg transform transition-transform duration-300 z-50 ${
+        className={`md:hidden fixed top-0 left-0 h-full w-72 bg-white shadow-lg transform transition-transform duration-300 z-50 flex flex-col ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -160,7 +165,7 @@ export const MobileNav: React.FC = () => {
           )}
         </div>
 
-        <nav className="p-4">
+        <nav className="p-4 flex-1 overflow-y-auto">
           <ul className="space-y-2">
             {filteredItems.map((item) => {
               const Icon = item.icon;
@@ -183,6 +188,17 @@ export const MobileNav: React.FC = () => {
             })}
           </ul>
         </nav>
+
+        <div className="border-t border-gray-200 p-4">
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex w-full items-center rounded-md px-4 py-3 text-left font-medium text-red-600 transition-colors hover:bg-red-50"
+          >
+            <ArrowRightOnRectangleIcon className="mr-3 h-5 w-5" />
+            <span>退出登录</span>
+          </button>
+        </div>
       </div>
 
       <div className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-white border-t border-gray-200 flex items-center justify-around z-30">

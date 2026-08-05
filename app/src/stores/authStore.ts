@@ -20,7 +20,7 @@ interface AuthState {
 
 export const useAuthStore = create<AuthState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       user: null,
       isAuthenticated: false,
       isLoading: false,
@@ -85,8 +85,18 @@ export const useAuthStore = create<AuthState>()(
       },
 
       refreshCurrentUser: async () => {
+        // 记录发起请求时的 token。移动端网络较慢时，退出或切换账号
+        // 可能发生在 /auth/me 返回之前；旧请求不能再覆盖新账号的状态。
+        const requestToken = get().token;
+        if (!requestToken || localStorage.getItem('token') !== requestToken) return;
+
+        const isCurrentAuthRequest = () =>
+          get().token === requestToken && localStorage.getItem('token') === requestToken;
+
         try {
           const response = await authApi.getCurrentUser();
+          if (!isCurrentAuthRequest()) return;
+
           if (response.success) {
             set({ user: response.data, isAuthenticated: true, error: null });
             return;
@@ -95,6 +105,8 @@ export const useAuthStore = create<AuthState>()(
           localStorage.removeItem('auth-storage');
           set({ user: null, token: null, isAuthenticated: false, error: response.error || response.message || '登录已过期，请重新登录' });
         } catch (error: any) {
+          if (!isCurrentAuthRequest()) return;
+
           localStorage.removeItem('token');
           localStorage.removeItem('auth-storage');
           set({
